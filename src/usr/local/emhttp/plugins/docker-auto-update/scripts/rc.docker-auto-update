@@ -1,0 +1,62 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# start | stop | restart | status of the background loop (scripts/daemon).
+# The plugin's install step runs "restart", so it also comes back after every reboot.
+
+plugin=docker-auto-update
+daemon=/usr/local/emhttp/plugins/$plugin/scripts/daemon
+pidfile=/var/run/$plugin/daemon.pid
+
+# the pid from the pid file, if that process is still our daemon
+daemon_pid() {
+  local pid
+  pid=$(cat "$pidfile" 2>/dev/null) || return 1
+  [[ $pid =~ ^[0-9]+$ ]] || return 1
+  tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -qF "$daemon" || return 1
+  echo "$pid"
+}
+
+start() {
+  if daemon_pid >/dev/null; then
+    echo "$plugin: already running"
+    return
+  fi
+  setsid "$daemon" </dev/null >/dev/null 2>&1 &
+  echo "$plugin: started"
+}
+
+stop() {
+  local pid
+  if pid=$(daemon_pid); then
+    kill "$pid"
+    for _ in $(seq 20); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.5
+    done
+    if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid"; fi
+    echo "$plugin: stopped"
+  fi
+  rm -f "$pidfile"
+}
+
+case $1 in
+  start) start ;;
+  stop) stop ;;
+  restart)
+    stop
+    start
+    ;;
+  status)
+    if daemon_pid >/dev/null; then
+      echo "$plugin: running"
+    else
+      echo "$plugin: stopped"
+      exit 1
+    fi
+    ;;
+  *)
+    echo "usage: $0 start|stop|restart|status" >&2
+    exit 2
+    ;;
+esac

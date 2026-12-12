@@ -1,0 +1,4 @@
+#!/bin/bash
+# Fake of Unraid's notify script: records the arguments.
+printf '%s|' "$@" >>/tmp/dau-test/notify
+echo >>/tmp/dau-test/notify

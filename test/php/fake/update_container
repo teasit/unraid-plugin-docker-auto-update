@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+// Fake of Unraid's update_container: records the call and "pulls" the new image, unless the test
+// asked it to fail (fail-<name>) or to leave the digests disagreeing (mismatch-<name>).
+$name = rawurldecode($argv[1] ?? '');
+file_put_contents('/tmp/dau-test/updates', "$name\n", FILE_APPEND);
+if (is_file("/tmp/dau-test/fail-$name")) {
+    exit(1);
+}
+if (!is_file("/tmp/dau-test/mismatch-$name")) {
+    $fake = json_decode(file_get_contents('/tmp/dau-test/docker.json'), true);
+    foreach ($fake['containers'] as &$ct) {
+        if ($ct['Name'] === $name) {
+            $image = $ct['Image'];
+            $fake['local'][$image] = $fake['remote'][$image];
+            $ct['ImageId'] = $fake['images'][$image] = substr(md5($fake['remote'][$image]), 0, 12);
+        }
+    }
+    unset($ct);
+    file_put_contents('/tmp/dau-test/docker.json', json_encode($fake));
+}
+exit(0);

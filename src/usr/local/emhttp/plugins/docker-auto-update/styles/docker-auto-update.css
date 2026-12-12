@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/* the checkbox under each container's update status on the Docker tab */
+.dau-toggle {
+  display: block;
+  margin-top: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dau-toggle input {
+  margin: 0 2px 0 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+/* settings page */
+#dau-containers td,
+#dau-containers th {
+  padding: 4px 8px;
+  text-align: left;
+}
+.dau-error {
+  color: #e22828;
+  margin-left: 8px;
+}

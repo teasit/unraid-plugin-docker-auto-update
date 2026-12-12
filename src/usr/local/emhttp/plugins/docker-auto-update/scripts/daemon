@@ -1,0 +1,40 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Background loop, started by rc.docker-auto-update: runs check.php every INTERVAL minutes, or
+# straight away when the wake file appears (saving the settings, "Check now", ticking a box).
+
+plugin=docker-auto-update
+emhttp=/usr/local/emhttp/plugins/$plugin
+cfg=/boot/config/plugins/$plugin/$plugin.cfg
+run=/var/run/$plugin
+wake=$run/wake
+
+mkdir -p "$run"
+exec 9>"$run/daemon.lock"
+flock -n 9 || exit 0
+echo $$ >"$run/daemon.pid"
+trap 'rm -f "$run/daemon.pid"; exit 0' TERM INT
+
+# INTERVAL from the flash drive, else from default.cfg; anything unexpected means one minute
+interval_seconds() {
+  local minutes
+  minutes=$(sed -n 's/^INTERVAL="\{0,1\}\([0-9]*\)"\{0,1\}[[:space:]]*$/\1/p' "$cfg" "$emhttp/default.cfg" 2>/dev/null | head -n 1)
+  case $minutes in
+    1 | 5 | 15 | 30 | 60) echo $((minutes * 60)) ;;
+    *) echo 60 ;;
+  esac
+}
+
+while :; do
+  rm -f "$wake"
+  # children must not inherit the lock: a long update would otherwise block the next daemon start
+  { php -q "$emhttp/scripts/check.php" 2>&1 | logger -t "$plugin"; } 9>&-
+  limit=$(interval_seconds)
+  waited=0
+  while ((waited < limit)) && [[ ! -e $wake ]]; do
+    sleep 5 9>&- &
+    wait $!
+    waited=$((waited + 5))
+  done
+done

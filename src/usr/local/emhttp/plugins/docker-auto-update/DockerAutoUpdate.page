@@ -1,0 +1,108 @@
+Menu="Utilities"
+Title="Docker Auto Update"
+Icon="refresh"
+Tag="refresh"
+Markdown="false"
+---
+<?php
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Settings → User Utilities → Docker Auto Update: check interval, notifications, and the same
+// per-container switches as the Docker tab (handy if another plugin changes that tab).
+
+require_once "$docroot/plugins/docker-auto-update/include/Config.php";
+require_once "$docroot/plugins/docker-auto-update/include/Decision.php";
+require_once "$docroot/plugins/docker-auto-update/include/State.php";
+
+$dauConfig = (new DockerAutoUpdate\Config())->load();
+$dauState = (new DockerAutoUpdate\State())->load();
+exec('/usr/local/emhttp/plugins/docker-auto-update/scripts/rc.docker-auto-update status', $dauOut, $dauStatus);
+$dauDocker = is_file('/var/run/dockerd.pid');
+$dauNames = [];
+if ($dauDocker) {
+    // containers created from Unraid templates: the only ones Unraid's update script can recreate
+    exec("docker ps -a --filter label=net.unraid.docker.managed=dockerman --format '{{.Names}}' 2>/dev/null", $dauNames);
+}
+$dauNames = array_unique(array_merge($dauNames, $dauConfig['CONTAINERS']));
+natcasesort($dauNames);
+$dauWhen = fn ($time) => $time ? date('Y-m-d H:i', (int) $time) : '–';
+$dauIntervals = [1 => '1 minute', 5 => '5 minutes', 15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour'];
+$dauNotify = ['all' => 'Updates and failures', 'failures' => 'Failures only', 'none' => 'None'];
+?>
+<link type="text/css" rel="stylesheet" href="<?autov('/plugins/docker-auto-update/styles/docker-auto-update.css')?>">
+
+<form id="dau-settings" onsubmit="return false">
+<dl>
+<dt>Background check:</dt>
+<dd><?=$dauStatus === 0 ? 'running' : '<span class="dau-error">stopped</span> (reinstall the plugin or reboot to start it)'?></dd>
+</dl>
+<dl>
+<dt>Check for new images every:</dt>
+<dd><select name="interval">
+<?foreach ($dauIntervals as $value => $text):?>
+<option value="<?=$value?>"<?=$dauConfig['INTERVAL'] === $value ? ' selected' : ''?>><?=$text?></option>
+<?endforeach;?>
+</select></dd>
+</dl>
+<dl>
+<dt>Notifications:</dt>
+<dd><select name="notify">
+<?foreach ($dauNotify as $value => $text):?>
+<option value="<?=$value?>"<?=$dauConfig['NOTIFY'] === $value ? ' selected' : ''?>><?=$text?></option>
+<?endforeach;?>
+</select></dd>
+</dl>
+<dl>
+<dt>&nbsp;</dt>
+<dd><input type="button" value="Apply" onclick="dauSave(this.form)"><input type="button" value="Check now" onclick="dauPost({action:'check'})"><span id="dau-message"></span></dd>
+</dl>
+</form>
+
+<div class="title"><span class="left">Containers</span></div>
+<?if (!$dauDocker):?>
+<p>Docker is not running.</p>
+<?elseif (!$dauNames):?>
+<p>No containers created from Unraid templates.</p>
+<?else:?>
+<table id="dau-containers" class="tablesorter shift">
+<thead><tr><th>Container</th><th>Auto-update</th><th>Last result</th><th>Last check</th><th>Last update</th></tr></thead>
+<tbody>
+<?foreach ($dauNames as $dauName): $dauEntry = $dauState[$dauName] ?? []; $dauAttempt = $dauEntry['attempt'] ?? null;?>
+<tr>
+<td><?=htmlspecialchars($dauName)?></td>
+<td><input type="checkbox" class="dau-container" data-container="<?=htmlspecialchars($dauName)?>"<?=in_array($dauName, $dauConfig['CONTAINERS'], true) ? ' checked' : ''?>></td>
+<td><?=isset($dauEntry['result']) ? htmlspecialchars(DockerAutoUpdate\Decision::label($dauEntry['result'])) : '–'?></td>
+<td><?=$dauWhen($dauEntry['checked'] ?? null)?></td>
+<td><?=$dauAttempt ? $dauWhen($dauAttempt['time']) . ($dauAttempt['ok'] ? '' : ' (failed)') : '–'?></td>
+</tr>
+<?endforeach;?>
+</tbody>
+</table>
+<?endif;?>
+
+<script>
+function dauPost(data, done) {
+  $('#dau-message').removeClass('dau-error').text('');
+  return $.post('/plugins/docker-auto-update/include/Api.php', data, null, 'json')
+    .done(function(reply) {
+      $('#dau-message').text(data.action == 'check' ? ' Checking…' : ' Saved.');
+      if (done) done(reply);
+    })
+    .fail(function(xhr) {
+      var reply = xhr.responseJSON || {};
+      $('#dau-message').addClass('dau-error').text(' ' + (reply.error || 'Request failed'));
+    });
+}
+function dauSave(form) {
+  dauPost({action:'settings', interval:form.interval.value, notify:form.notify.value});
+}
+$(function() {
+  $('#dau-containers input.dau-container').change(function() {
+    var box = this;
+    box.disabled = true;
+    dauPost({action:'toggle', container:$(box).data('container'), enabled:box.checked ? '1' : '0'})
+      .fail(function() { box.checked = !box.checked; })
+      .always(function() { box.disabled = false; });
+  });
+});
+</script>

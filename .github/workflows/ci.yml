@@ -1,0 +1,111 @@
+name: CI
+
+# Every push to main and every pull request: lint, tests, and a development build of the plugin,
+# uploaded as a workflow artifact (kept 14 days).
+#
+# Pushes to main also run release-please. It keeps a release PR open that collects the feat/fix
+# commits (Conventional Commits); merging that PR is the manual "publish" step: it tags vX.Y.Z,
+# creates the GitHub release, and the release job then builds that tag and attaches the .plg and
+# .txz to it. Unraid finds updates through releases/latest/download/docker-auto-update.plg.
+#
+# release-please acts as the GitHub App in RELEASE_APP_CLIENT_ID (variable) /
+# RELEASE_APP_PRIVATE_KEY (secret) when they are set, because pull requests opened with
+# GITHUB_TOKEN don't start their own checks. Without them it uses GITHUB_TOKEN, which needs
+# Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - name: Install shellcheck and xmllint if missing
+        run: |
+          missing=()
+          command -v shellcheck >/dev/null || missing+=(shellcheck)
+          command -v xmllint >/dev/null || missing+=(libxml2-utils)
+          if ((${#missing[@]})); then sudo apt-get update -q && sudo apt-get install -yq "${missing[@]}"; fi
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: PHP lint, unit and integration tests (php:8.3-cli, as on Unraid 7)
+        run: npm run test:php
+      - run: npm run test:build
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xmllint if missing
+        run: command -v xmllint >/dev/null || (sudo apt-get update -q && sudo apt-get install -yq libxml2-utils)
+      - id: build
+        run: scripts/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docker-auto-update-${{ steps.build.outputs.version }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: app-token
+        if: vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ steps.app-token.outputs.token || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  release:
+    needs: [test, release-please]
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - name: Install xmllint if missing
+        run: command -v xmllint >/dev/null || (sudo apt-get update -q && sudo apt-get install -yq libxml2-utils)
+      - run: scripts/build.sh --release "$TAG"
+      - name: Attach the plugin to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Community Apps listing (see README → Publishing in Community Apps) -->
+<Plugin>
+  <Name>Docker Auto Update</Name>
+  <PluginURL>https://github.com/teasit/unraid-plugin-docker-auto-update/releases/latest/download/docker-auto-update.plg</PluginURL>
+  <Support>https://github.com/teasit/unraid-plugin-docker-auto-update/issues</Support>
+  <Project>https://github.com/teasit/unraid-plugin-docker-auto-update</Project>
+  <Icon>https://raw.githubusercontent.com/teasit/unraid-plugin-docker-auto-update/main/icon.png</Icon>
+  <Category>Tools:Utilities</Category>
+  <MinVer>7.0.0</MinVer>
+  <License>GPL-2.0-or-later</License>
+  <Overview>Adds an "auto-update" checkbox to every container on the Docker tab. Ticked containers are checked against their registry every minute (or at the interval you choose) and recreated with Unraid's own update script as soon as a new image is published, exactly like clicking "apply update". Works with containers created from Unraid templates (not Docker Compose). Optional notifications for updates and failures; settings under Settings, User Utilities, Docker Auto Update.</Overview>
+</Plugin>

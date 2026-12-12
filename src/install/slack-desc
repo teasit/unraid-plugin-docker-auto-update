@@ -1,0 +1,12 @@
+                  |-----handy-ruler------------------------------------------------------|
+docker-auto-update: docker-auto-update (Unraid plugin)
+docker-auto-update:
+docker-auto-update: Keeps chosen Docker containers up to date. Adds an "auto-update"
+docker-auto-update: checkbox to the Docker tab, checks each ticked container's image tag
+docker-auto-update: in its registry and recreates the container with Unraid's own update
+docker-auto-update: script as soon as a new image is published.
+docker-auto-update:
+docker-auto-update:
+docker-auto-update:
+docker-auto-update:
+docker-auto-update:

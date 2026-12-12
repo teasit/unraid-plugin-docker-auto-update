@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>Docker Auto Update, an Unraid plugin that adds an "auto-update" checkbox to the Docker tab and keeps the ticked containers on the newest image of their tag, using Unraid's own update script. Questions and bug reports: GitHub issues.</Profile>
+  <Icon>https://raw.githubusercontent.com/teasit/unraid-plugin-docker-auto-update/main/icon.png</Icon>
+  <WebPage>https://github.com/teasit/unraid-plugin-docker-auto-update</WebPage>
+  <!-- <Forum>https://forums.unraid.net/topic/SUPPORT_TOPIC</Forum> -->
+</CommunityApplications>

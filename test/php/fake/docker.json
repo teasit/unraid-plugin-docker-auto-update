@@ -1,0 +1,38 @@
+{
+  "containers": [
+    { "Name": "partyslop", "Image": "ghcr.io/teasit/partyslop:latest", "ImageId": "111111111111", "Manager": "dockerman" },
+    { "Name": "web", "Image": "library/nginx:latest", "ImageId": "222222222222", "Manager": "dockerman" },
+    { "Name": "stale", "Image": "example/stale:1", "ImageId": "333333333333", "Manager": "dockerman" },
+    { "Name": "immich_server", "Image": "ghcr.io/immich-app/immich-server:release", "ImageId": "555555555555", "Manager": "composeman" },
+    { "Name": "broken", "Image": "example/broken:latest", "ImageId": "666666666666", "Manager": "dockerman" },
+    { "Name": "mirror", "Image": "example/mirror:latest", "ImageId": "777777777777", "Manager": "dockerman" },
+    { "Name": "flaky", "Image": "example/flaky:latest", "ImageId": "888888888888", "Manager": "dockerman" },
+    { "Name": "pinned", "Image": "example/pinned@sha256:abc", "ImageId": "999999999999", "Manager": "dockerman" },
+    { "Name": "other", "Image": "example/other:latest", "ImageId": "aaaaaaaaaaaa", "Manager": "dockerman" }
+  ],
+  "remote": {
+    "ghcr.io/teasit/partyslop:latest": "sha256:partyslop-new",
+    "library/nginx:latest": "sha256:nginx",
+    "example/stale:1": "sha256:stale",
+    "example/mirror:latest": "sha256:mirror-new",
+    "example/flaky:latest": "sha256:flaky-new",
+    "example/other:latest": "sha256:other-new"
+  },
+  "local": {
+    "ghcr.io/teasit/partyslop:latest": "sha256:partyslop-old",
+    "library/nginx:latest": "sha256:nginx",
+    "example/stale:1": "sha256:stale",
+    "example/broken:latest": "sha256:broken",
+    "example/mirror:latest": "sha256:mirror-old",
+    "example/flaky:latest": "sha256:flaky-old",
+    "example/other:latest": "sha256:other-old"
+  },
+  "images": {
+    "ghcr.io/teasit/partyslop:latest": "111111111111",
+    "library/nginx:latest": "222222222222",
+    "example/stale:1": "444444444444",
+    "example/mirror:latest": "777777777777",
+    "example/flaky:latest": "888888888888",
+    "example/other:latest": "aaaaaaaaaaaa"
+  }
+}

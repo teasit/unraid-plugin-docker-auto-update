@@ -1,0 +1,3 @@
+#!/bin/bash
+# Fake pgrep: "finds" Unraid's update_container while /tmp/dau-test/busy exists.
+if [[ -e /tmp/dau-test/busy ]]; then echo 4242; else exit 1; fi

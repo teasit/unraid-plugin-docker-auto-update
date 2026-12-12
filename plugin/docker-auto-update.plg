@@ -1,0 +1,52 @@
+<?xml version='1.0' standalone='yes'?>
+<!-- Template: scripts/build.sh fills in the @...@ values. -->
+<!DOCTYPE PLUGIN [
+<!ENTITY name      "docker-auto-update">
+<!ENTITY author    "teasit">
+<!ENTITY version   "@VERSION@">
+<!ENTITY pluginURL "@PLUGIN_URL@">
+<!ENTITY packageURL "@PACKAGE_URL@">
+<!ENTITY support   "@SUPPORT_URL@">
+<!ENTITY package   "&name;-&version;-noarch-1.txz">
+<!ENTITY flash     "/boot/config/plugins/&name;">
+<!ENTITY emhttp    "/usr/local/emhttp/plugins/&name;">
+]>
+<PLUGIN name="&name;" author="&author;" version="&version;" pluginURL="&pluginURL;" support="&support;" min="7.0.0" icon="refresh" launch="Settings/DockerAutoUpdate">
+
+<CHANGES>
+<![CDATA[
+@CHANGES@
+]]>
+</CHANGES>
+
+<!-- drop packages of other versions from the flash drive -->
+<FILE Run="/bin/bash">
+<INLINE>
+find "&flash;" -maxdepth 1 -name '&name;-*.txz' ! -name '&package;' -delete 2>/dev/null
+true
+</INLINE>
+</FILE>
+
+<!-- the package stays on the flash drive, so the plugin reinstalls at boot without a download -->
+<FILE Name="&flash;/&package;" Run="upgradepkg --install-new --reinstall">
+<URL>&packageURL;</URL>
+<SHA256>@SHA256@</SHA256>
+</FILE>
+
+<FILE Run="/bin/bash">
+<INLINE>
+&emhttp;/scripts/rc.docker-auto-update restart
+echo "Docker Auto Update &version; is installed: tick 'auto-update' under a container on the Docker tab."
+</INLINE>
+</FILE>
+
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+&emhttp;/scripts/rc.docker-auto-update stop
+removepkg &name;
+rm -rf "&flash;" /var/run/&name; /var/local/&name;
+echo "Docker Auto Update is removed."
+</INLINE>
+</FILE>
+
+</PLUGIN>
