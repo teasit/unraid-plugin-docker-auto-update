@@ -42,6 +42,18 @@ A pre-update check that holds back a Plex update while someone is streaming, run
 sessions=$(curl -fsS "http://localhost:32400/status/sessions?X-Plex-Token=YOUR_TOKEN" | grep -o 'size="[0-9]*"' | head -n 1)
 [ "$sessions" = 'size="0"' ]
 ```
+
+The same for Jellyfin, run inside the container (the official image has `curl`, and `localhost`
+works even when the container has its own IP on `br0`). Create the API key under
+**Dashboard → API Keys**:
+
+```sh
+sessions=$(curl -fsS -H 'Authorization: MediaBrowser Token="YOUR_API_KEY"' http://localhost:8096/Sessions) || exit 1
+! printf '%s' "$sessions" | grep -q '"NowPlayingItem"'
+```
+
+Both hold the update back if the server can't be asked, as well as while something is playing
+(paused counts as playing).
 <img width="932" height="461" alt="image" src="https://github.com/user-attachments/assets/e6f56db0-6d81-45d9-930c-9f3a9b680821" />
 
 
