@@ -32,27 +32,14 @@ const DAU_NEXT = '/var/run/docker-auto-update/next';
 define('DAU_HEALTH_TIMEOUT', (float) (getenv('DAU_HEALTH_TIMEOUT') ?: 300));
 define('DAU_HEALTH_POLL', (float) (getenv('DAU_HEALTH_POLL') ?: 5));
 
-$store = new Config();
-$config = $store->load();
-if (!$config['CONTAINERS'] || !is_file('/var/run/dockerd.pid')) {
-    @unlink(DAU_NEXT);
-    exit(0);
-}
-
-// one pass at a time: a plugin update restarts the daemon, possibly while an update is running
-$lock = fopen('/var/run/docker-auto-update.check.lock', 'c');
-if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
-    exit(0);
-}
-
-// stay out of the way while the Docker tab is updating containers ([d] keeps pgrep from matching the shell)
-exec("pgrep -f '[d]ynamix.docker.manager/scripts/update_container'", $busy);
-if ($busy) {
+if (!dau_ready()) {
     exit(0);
 }
 
 // load Unraid's Docker code the way its own update_container script does (must stay at file scope:
-// DockerClient.php relies on globals)
+// DockerClient.php relies on globals). Those files also set and unset globals of their own
+// (Translations.php unsets $store, $root, $text, …), so nothing of ours lives in a global: the
+// checks before this point and the pass after it run inside functions.
 $docroot = '/usr/local/emhttp';
 require_once "$docroot/webGui/include/Wrappers.php";
 extract(parse_plugin_cfg('dynamix', true));
@@ -60,40 +47,70 @@ $_SERVER['REQUEST_URI'] = '';
 $login_locale = _var($display, 'locale');
 require_once "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php";
 
-$client = new DockerClient();
-$updater = new DockerUpdate();
-$containers = [];
-foreach ($client->getDockerContainers() as $ct) {
-    $containers[$ct['Name']] = $ct;
-}
-
-$stateStore = new State();
-$state = array_intersect_key($stateStore->load(), array_flip($config['CONTAINERS']));
-
-foreach ($config['CONTAINERS'] as $name) {
-    $entry = $state[$name] ?? [];
-    try {
-        $entry = dau_check($name, $containers[$name] ?? null, $entry, $config, $store, $client, $updater);
-    } catch (Throwable $e) {
-        $entry = dau_problem($entry, Decision::ERROR, "$name: check failed: " . $e->getMessage());
-    }
-    if (($entry['result'] ?? null) !== Decision::WAITING) {
-        unset($entry['opens']);
-    }
-    $entry['checked'] = time();
-    $state[$name] = $entry;
-    $stateStore->save($state);
-}
-
-// wake the loop when the first waiting container's window opens
-$opens = array_filter(array_column($state, 'opens'));
-if ($opens) {
-    @mkdir(dirname(DAU_NEXT), 0755, true);
-    file_put_contents(DAU_NEXT, min($opens) . "\n");
-} else {
-    @unlink(DAU_NEXT);
-}
+dau_pass();
 exit(0);
+
+/** whether a pass should run now; takes the pass lock, which is held until the script exits */
+function dau_ready(): bool
+{
+    static $lock = null;
+
+    $config = (new Config())->load();
+    if (!$config['CONTAINERS'] || !is_file('/var/run/dockerd.pid')) {
+        @unlink(DAU_NEXT);
+        return false;
+    }
+
+    // one pass at a time: a plugin update restarts the daemon, possibly while an update is running
+    $lock = fopen('/var/run/docker-auto-update.check.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+        return false;
+    }
+
+    // stay out of the way while the Docker tab is updating containers ([d] keeps pgrep from matching the shell)
+    exec("pgrep -f '[d]ynamix.docker.manager/scripts/update_container'", $busy);
+    return !$busy;
+}
+
+/** one pass over the containers with auto-update switched on */
+function dau_pass(): void
+{
+    $store = new Config();
+    $config = $store->load();
+    $client = new DockerClient();
+    $updater = new DockerUpdate();
+    $containers = [];
+    foreach ($client->getDockerContainers() as $ct) {
+        $containers[$ct['Name']] = $ct;
+    }
+
+    $stateStore = new State();
+    $state = array_intersect_key($stateStore->load(), array_flip($config['CONTAINERS']));
+
+    foreach ($config['CONTAINERS'] as $name) {
+        $entry = $state[$name] ?? [];
+        try {
+            $entry = dau_check($name, $containers[$name] ?? null, $entry, $config, $store, $client, $updater);
+        } catch (Throwable $e) {
+            $entry = dau_problem($entry, Decision::ERROR, "$name: check failed: " . $e->getMessage());
+        }
+        if (($entry['result'] ?? null) !== Decision::WAITING) {
+            unset($entry['opens']);
+        }
+        $entry['checked'] = time();
+        $state[$name] = $entry;
+        $stateStore->save($state);
+    }
+
+    // wake the loop when the first waiting container's window opens
+    $opens = array_filter(array_column($state, 'opens'));
+    if ($opens) {
+        @mkdir(dirname(DAU_NEXT), 0755, true);
+        file_put_contents(DAU_NEXT, min($opens) . "\n");
+    } else {
+        @unlink(DAU_NEXT);
+    }
+}
 
 /** @return array<string, mixed> the container's new state entry */
 function dau_check(string $name, ?array $ct, array $entry, array $config, Config $store, DockerClient $client, DockerUpdate $updater): array
