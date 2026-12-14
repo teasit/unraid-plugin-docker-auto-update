@@ -3,6 +3,7 @@
 <Plugin>
   <Name>Docker Auto Update</Name>
   <PluginURL>https://github.com/teasit/unraid-plugin-docker-auto-update/releases/latest/download/docker-auto-update.plg</PluginURL>
+  <PluginAuthor>teasit</PluginAuthor>
   <Support>https://github.com/teasit/unraid-plugin-docker-auto-update/issues</Support>
   <Project>https://github.com/teasit/unraid-plugin-docker-auto-update</Project>
   <Icon>https://raw.githubusercontent.com/teasit/unraid-plugin-docker-auto-update/main/icon.png</Icon>
