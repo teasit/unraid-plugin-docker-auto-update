@@ -2,19 +2,35 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Background loop, started by rc.docker-auto-update: runs check.php every INTERVAL minutes, or
-# straight away when the wake file appears (saving the settings, "Check now", ticking a box).
+# straight away when the wake file appears (saving the settings, "Check now", ticking a box), or
+# when an update window opens that a container waits for (check.php writes that time to next).
 
 plugin=docker-auto-update
 emhttp=/usr/local/emhttp/plugins/$plugin
 cfg=/boot/config/plugins/$plugin/$plugin.cfg
 run=/var/run/$plugin
 wake=$run/wake
+next=$run/next
 
 mkdir -p "$run"
 exec 9>"$run/daemon.lock"
 flock -n 9 || exit 0
 echo $$ >"$run/daemon.pid"
 trap 'rm -f "$run/daemon.pid"; exit 0' TERM INT
+
+# seconds until the update window a container waits for opens, if that is sooner than $1
+sleep_limit() {
+  local limit=$1 at
+  at=$(cat "$next" 2>/dev/null) || {
+    echo "$limit"
+    return
+  }
+  if [[ $at =~ ^[0-9]+$ ]] && ((at - $(date +%s) < limit)); then
+    limit=$((at - $(date +%s)))
+    ((limit < 0)) && limit=0
+  fi
+  echo "$limit"
+}
 
 # INTERVAL from the flash drive, else from default.cfg; anything unexpected means one minute
 interval_seconds() {
@@ -30,7 +46,7 @@ while :; do
   rm -f "$wake"
   # children must not inherit the lock: a long update would otherwise block the next daemon start
   { php -q "$emhttp/scripts/check.php" 2>&1 | logger -t "$plugin"; } 9>&-
-  limit=$(interval_seconds)
+  limit=$(sleep_limit "$(interval_seconds)")
   waited=0
   while ((waited < limit)) && [[ ! -e $wake ]]; do
     sleep 5 9>&- &

@@ -42,13 +42,21 @@ count() { # file [needle]
 }
 result() { php -r '$s = json_decode((string) @file_get_contents($argv[1]), true); echo $s[$argv[2]]["result"] ?? "-";' "$state" "$1"; }
 checked() { php -r '$s = json_decode((string) @file_get_contents($argv[1]), true); echo $s[$argv[2]]["checked"] ?? 0;' "$state" "$1"; }
-check() { php -q "$plugin/scripts/check.php"; }
+check() { DAU_HEALTH_TIMEOUT=1 DAU_HEALTH_POLL=0.1 php -q "$plugin/scripts/check.php"; }
 api() { # METHOD 'a=b&c=d' → JSON reply
   php -r '$_SERVER["REQUEST_METHOD"] = $argv[1]; parse_str($argv[2], $_POST); include $argv[3];' "$1" "$2" "$plugin/include/Api.php"
 }
-set_cfg() { # containers [notify] [interval]
+set_cfg() { # containers [notify] [interval]: the 0.1 format, which still loads
   printf 'INTERVAL="%s"\nNOTIFY="%s"\nCONTAINERS="%s"\n' "${3:-1}" "${2:-all}" "$1" >"$cfg"
 }
+section() { # name [key=value]...: a container section with auto-update on
+  local name=$1
+  shift
+  printf '\n[container:%s]\nenabled="1"\n' "$name"
+  for kv in "$@"; do printf '%s="%s"\n' "${kv%%=*}" "${kv#*=}"; done
+}
+precheck_dir=$(dirname "$cfg")/precheck
+updates_of() { grep -cxF -- "$1" "$t/updates" || true; }
 wait_for() { # seconds command...
   local limit=$(($1 * 10))
   shift
@@ -70,7 +78,7 @@ cp "$fake/Wrappers.php" "$emhttp/webGui/include/"
 cp "$fake/DockerClient.php" "$emhttp/plugins/dynamix.docker.manager/include/"
 install -m 755 "$fake/update_container" "$emhttp/plugins/dynamix.docker.manager/scripts/"
 install -m 755 "$fake/notify" "$emhttp/webGui/scripts/"
-install -m 755 "$fake/logger" "$fake/pgrep" /usr/local/bin/
+install -m 755 "$fake/logger" "$fake/pgrep" "$fake/docker" /usr/local/bin/
 cp "$fake/docker.json" "$t/docker.json"
 echo '{"library/nginx:latest":{"local":"sha256:old","remote":"sha256:nginx","status":"false"}}' >"$t/status.json"
 
@@ -142,17 +150,115 @@ check
 expect "a newer image retries a failed update at once" 7 "$(count "$t/updates")"
 expect "NOTIFY=none: no notice for the update or the failure" "$notices" "$(count "$t/notify")"
 
+# --- update window ---------------------------------------------------------------------------
+closed="$(date -d '+2 hours' +%H:%M)-$(date -d '+3 hours' +%H:%M)" # never contains now
+open="$(date -d '-1 hours' +%H:%M)-$(date -d '+1 hours' +%H:%M)"
+{
+  printf 'INTERVAL="1"\nNOTIFY="all"\nWINDOW="%s"\n' "$closed"
+  section nightly
+  section anytime window=any
+} >"$cfg"
+check
+expect "outside the window: no update" 0 "$(updates_of nightly)"
+expect "outside the window: waiting" waiting "$(result nightly)"
+expect "own window 'any' overrides the global one" 1 "$(updates_of anytime)"
+expect_in "waiting is logged" "nightly: a new image is ready; waiting for the update window" "$t/syslog"
+next=$(cat /var/run/docker-auto-update/next 2>/dev/null || echo 0)
+expect "the loop is told when the window opens" yes "$( ((next > $(date +%s) && next <= $(date +%s) + 3 * 3600)) && echo yes)"
+check
+expect "waiting logged once" 1 "$(count "$t/syslog" "nightly: a new image is ready")"
+{
+  printf 'INTERVAL="1"\nNOTIFY="all"\nWINDOW="%s"\n' "$closed"
+  section nightly window="$open"
+} >"$cfg"
+check
+expect "inside its own window: updated" 1 "$(updates_of nightly)"
+expect "no waiting container: no wake-up time" no "$([[ -e /var/run/docker-auto-update/next ]] && echo yes || echo no)"
+
+# --- pre-update check -----------------------------------------------------------------------
+mkdir -p "$precheck_dir"
+printf '# multi-line\necho "checked $DAU_CONTAINER $DAU_IMAGE" >%s/env\nif [ -e %s/go-guarded ]; then\n  exit 0\nfi\necho "someone is watching"\nexit 1\n' "$t" "$t" >"$precheck_dir/guarded.sh"
+printf 'echo "inside $DAU_CONTAINER"\n' >"$precheck_dir/inside.sh"
+printf 'no-such-command-anywhere\n' >"$precheck_dir/badcheck.sh"
+{
+  printf 'INTERVAL="1"\nNOTIFY="all"\nWINDOW=""\n'
+  section guarded
+  section inside precheck=container
+  section badcheck
+} >"$cfg"
+notices=$(count "$t/notify")
+check
+expect "check says not now: no update" 0 "$(updates_of guarded)"
+expect "check says not now: blocked" blocked "$(result guarded)"
+expect "check gets the container and image" "checked guarded example/guarded:latest" "$(cat "$t/env")"
+expect_in "the check's answer is logged" "guarded: update to guar..-new held back by the pre-update check: not now (exit 1): someone is watching" "$t/syslog"
+expect "check inside the container ran there" "inside" "$(cat "$t/exec")"
+expect "check inside the container passed: updated" 1 "$(updates_of inside)"
+expect "a check that cannot run: no update" 0 "$(updates_of badcheck)"
+expect_in "a check that cannot run is notified" "-s|badcheck pre-update check failed|" "$t/notify"
+expect "only that one notice besides the update" $((notices + 2)) "$(count "$t/notify")"
+check
+expect "blocked is logged once" 1 "$(count "$t/syslog" "guarded: update to guar..-new held back")"
+expect "a broken check is notified once" 1 "$(count "$t/notify" "badcheck pre-update check failed")"
+touch "$t/go-guarded"
+check
+expect "check says go: updated" 1 "$(updates_of guarded)"
+
+# --- health check before and after ----------------------------------------------------------
+echo healthy >"$t/health-after-healthy"
+echo unhealthy >"$t/health-after-sick"
+echo unhealthy >"$t/health-after-wassick"
+echo starting >"$t/health-after-slow"
+{
+  printf 'INTERVAL="1"\nNOTIFY="all"\nWINDOW=""\n'
+  section healthy
+  section sick
+  section wassick
+  section slow
+} >"$cfg"
+check
+expect "healthy before and after" updated "$(result healthy)"
+expect_in "healthy again: normal notice" "-s|healthy updated|" "$t/notify"
+expect "healthy before, unhealthy after" unhealthy "$(result sick)"
+expect_in "unhealthy after the update: warning" "-s|sick unhealthy after update|-d|sick was healthy before the update to example/sick:latest (sick-new), but it is unhealthy now.|-i|warning|" "$t/notify"
+expect "unhealthy after the update: no 'updated' notice" 0 "$(count "$t/notify" "-s|sick updated|")"
+expect "unhealthy before: no warning" updated "$(result wassick)"
+expect "unhealthy before: no warning sent" 0 "$(count "$t/notify" "wassick unhealthy")"
+expect "still starting after the timeout" unhealthy "$(result slow)"
+expect_in "still starting: warning" "slow was healthy before the update to example/slow:latest (slow-new), but it did not become healthy" "$t/notify"
+check
+expect "an unhealthy update is not repeated" 1 "$(updates_of sick)"
+
 # --- Api.php --------------------------------------------------------------------------------
 set_cfg partyslop
 rm -f /var/run/docker-auto-update/wake
 expect "toggle on" '{"containers":["partyslop","newbox"]}' "$(api POST 'action=toggle&container=newbox&enabled=1')"
-expect_in "toggle saved" 'CONTAINERS="partyslop,newbox"' "$cfg"
+expect_in "toggle saved in the new format" '[container:newbox]' "$cfg"
+expect_not_in "the 0.1 list is gone" 'CONTAINERS=' "$cfg"
 expect "ticking a box wakes the loop" yes "$([[ -e /var/run/docker-auto-update/wake ]] && echo yes)"
 expect "toggle off" '{"containers":["newbox"]}' "$(api POST 'action=toggle&container=partyslop&enabled=0')"
 expect "invalid name" '{"error":"invalid container name"}' "$(api POST 'action=toggle&container=a,b&enabled=1')"
-expect "settings" '{"config":{"INTERVAL":15,"NOTIFY":"none","CONTAINERS":["newbox"]}}' "$(api POST 'action=settings&interval=15&notify=none')"
+expect "settings" '{"config":{"INTERVAL":15,"NOTIFY":"none","WINDOW":"Sat,Sun 02:00-05:00","CONTAINERS":["newbox"],"OPTIONS":[]}}' \
+  "$(api POST 'action=settings&interval=15&notify=none&window=sun,sat 2:00-05:00')"
 expect_in "settings saved" 'INTERVAL="15"' "$cfg"
+expect_in "window saved" 'WINDOW="Sat,Sun 02:00-05:00"' "$cfg"
 expect "invalid interval" '{"error":"invalid settings"}' "$(api POST 'action=settings&interval=7&notify=none')"
+expect "invalid window" '{"error":"invalid update window"}' "$(api POST 'action=settings&interval=1&notify=none&window=soon')"
+expect "container settings" '{"options":{"window":"any","precheck":"container"},"script":"exit 0\n"}' \
+  "$(api POST 'action=container&container=newbox&window=any&precheck=container&script=exit%200')"
+expect_in "container window saved" 'window="any"' "$cfg"
+expect "check saved" 'exit 0' "$(cat "$precheck_dir/newbox.sh")"
+expect "container back to defaults" '{"options":{"window":"","precheck":"host"},"script":""}' \
+  "$(api POST 'action=container&container=newbox&window=&precheck=host&script=')"
+expect "empty check removes the file" no "$([[ -e $precheck_dir/newbox.sh ]] && echo yes || echo no)"
+expect "still enabled after the reset" '{"containers":["newbox"]}' "$(api POST 'action=toggle&container=newbox&enabled=1')"
+expect "invalid container window" '{"error":"invalid update window"}' "$(api POST 'action=container&container=newbox&window=later&precheck=host')"
+expect "invalid place" '{"error":"invalid place for the pre-update check"}' "$(api POST 'action=container&container=newbox&precheck=moon')"
+expect "test a check" '{"code":3,"output":"multi\nline","verdict":"not now (exit 3)"}' \
+  "$(api POST 'action=test&container=web&precheck=host&script=echo%20multi%0D%0Aecho%20line%0D%0Aexit%203' | php -r '$r = json_decode(stream_get_contents(STDIN), true); unset($r["seconds"]); echo json_encode($r);')"
+expect "test inside a container that isn't running" '{"error":"web is not running, so a check inside it cannot run"}' \
+  "$(api POST 'action=test&container=web&precheck=container&script=true')"
+expect "test an empty check" '{"error":"the script is empty"}' "$(api POST 'action=test&container=web&precheck=host&script=')"
 expect "check now" '{"ok":true}' "$(api POST 'action=check')"
 expect "unknown action" '{"error":"unknown action"}' "$(api POST 'action=nope')"
 expect "GET refused" '{"error":"POST only"}' "$(api GET 'action=check')"

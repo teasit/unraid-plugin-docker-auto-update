@@ -15,4 +15,5 @@ else
   docker run --rm -v "$PWD":/mnt:ro -w /mnt koalaman/shellcheck:stable "${scripts[@]}"
 fi
 node --check "$plugin/javascript/docker-tab.js"
+node --check "$plugin/javascript/settings.js"
 echo "lint: ok"

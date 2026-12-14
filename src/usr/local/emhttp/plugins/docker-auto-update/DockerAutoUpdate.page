@@ -7,14 +7,19 @@ Markdown="false"
 <?php
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Settings → User Utilities → Docker Auto Update: check interval, notifications, and the same
-// per-container switches as the Docker tab (handy if another plugin changes that tab).
+// Settings → User Utilities → Docker Auto Update: check interval, notifications, update window,
+// the same per-container switches as the Docker tab (handy if another plugin changes that tab),
+// and per container its own update window and pre-update check (javascript/settings.js).
 
 require_once "$docroot/plugins/docker-auto-update/include/Config.php";
 require_once "$docroot/plugins/docker-auto-update/include/Decision.php";
+require_once "$docroot/plugins/docker-auto-update/include/Hooks.php";
 require_once "$docroot/plugins/docker-auto-update/include/State.php";
+require_once "$docroot/plugins/docker-auto-update/include/Window.php";
 
-$dauConfig = (new DockerAutoUpdate\Config())->load();
+
+$dauStore = new DockerAutoUpdate\Config();
+$dauConfig = $dauStore->load();
 $dauState = (new DockerAutoUpdate\State())->load();
 exec('/usr/local/emhttp/plugins/docker-auto-update/scripts/rc.docker-auto-update status', $dauOut, $dauStatus);
 $dauDocker = is_file('/var/run/dockerd.pid');
@@ -23,13 +28,46 @@ if ($dauDocker) {
     // containers created from Unraid templates: the only ones Unraid's update script can recreate
     exec("docker ps -a --filter label=net.unraid.docker.managed=dockerman --format '{{.Names}}' 2>/dev/null", $dauNames);
 }
-$dauNames = array_unique(array_merge($dauNames, $dauConfig['CONTAINERS']));
+$dauNames = array_unique(array_merge($dauNames, $dauConfig['CONTAINERS'], array_keys($dauConfig['OPTIONS'])));
 natcasesort($dauNames);
 $dauWhen = fn ($time) => $time ? date('Y-m-d H:i', (int) $time) : '–';
 $dauIntervals = [1 => '1 minute', 5 => '5 minutes', 15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour'];
 $dauNotify = ['all' => 'Updates and failures', 'failures' => 'Failures only', 'none' => 'None'];
+$dauContainers = [];
+foreach ($dauNames as $dauName) {
+    $dauContainers[$dauName] = DockerAutoUpdate\Config::options($dauConfig, $dauName) + ['script' => $dauStore->precheck($dauName)];
+}
+$dauOptions = [
+    'api' => '/plugins/docker-auto-update/include/Api.php',
+    'window' => $dauConfig['WINDOW'],
+    'containers' => (object) $dauContainers,
+    'timeout' => DockerAutoUpdate\Hooks::TIMEOUT,
+];
+// start, end and day boxes; javascript/settings.js reads and fills them
+$dauWindowFields = function (): string {
+    $days = '';
+    foreach (DockerAutoUpdate\Window::DAYS as $number => $day) {
+        $days .= "<label><input type=\"checkbox\" value=\"$number\">$day</label>";
+    }
+    return '<span class="dau-window"><input type="time" class="dau-start"> to <input type="time" class="dau-end">'
+        . " <span class=\"dau-days\">$days</span></span>";
+};
+$dauResult = function (array $entry): string {
+    if (!isset($entry['result'])) {
+        return '–';
+    }
+    $text = DockerAutoUpdate\Decision::label($entry['result']);
+    if ($entry['result'] === DockerAutoUpdate\Decision::WAITING && !empty($entry['opens'])) {
+        $text .= ' (opens ' . date('D H:i', (int) $entry['opens']) . ')';
+    }
+    if ($entry['result'] === DockerAutoUpdate\Decision::BLOCKED && isset($entry['precheck']['code'])) {
+        $text .= ': ' . DockerAutoUpdate\Hooks::describe((int) $entry['precheck']['code']);
+    }
+    return htmlspecialchars($text);
+};
 ?>
 <link type="text/css" rel="stylesheet" href="<?autov('/plugins/docker-auto-update/styles/docker-auto-update.css')?>">
+<script src="<?autov('/plugins/docker-auto-update/javascript/settings.js')?>"></script>
 
 <form id="dau-settings" onsubmit="return false">
 <dl>
@@ -45,6 +83,19 @@ $dauNotify = ['all' => 'Updates and failures', 'failures' => 'Failures only', 'n
 </select></dd>
 </dl>
 <dl>
+<dt>Apply updates:</dt>
+<dd><select name="window_mode">
+<option value="any">At any time</option>
+<option value="window">Only in this window</option>
+</select>
+<?=$dauWindowFields()?></dd>
+</dl>
+<blockquote class="inline_help">
+<p>New images are looked for at any time, but the update itself, which restarts the container, only
+starts inside the window. A window whose end is before its start runs past midnight. Times are the
+server's time (<?=htmlspecialchars(date('T'))?>). Each container can have its own window.</p>
+</blockquote>
+<dl>
 <dt>Notifications:</dt>
 <dd><select name="notify">
 <?foreach ($dauNotify as $value => $text):?>
@@ -54,7 +105,7 @@ $dauNotify = ['all' => 'Updates and failures', 'failures' => 'Failures only', 'n
 </dl>
 <dl>
 <dt>&nbsp;</dt>
-<dd><input type="button" value="Apply" onclick="dauSave(this.form)"><input type="button" value="Check now" onclick="dauPost({action:'check'})"><span id="dau-message"></span></dd>
+<dd><input type="button" class="dau-apply" value="Apply"><input type="button" class="dau-check" value="Check now"><span id="dau-message"></span></dd>
 </dl>
 </form>
 
@@ -65,44 +116,62 @@ $dauNotify = ['all' => 'Updates and failures', 'failures' => 'Failures only', 'n
 <p>No containers created from Unraid templates.</p>
 <?else:?>
 <table id="dau-containers" class="tablesorter shift">
-<thead><tr><th>Container</th><th>Auto-update</th><th>Last result</th><th>Last check</th><th>Last update</th></tr></thead>
+<thead><tr><th>Container</th><th>Auto-update</th><th>Update window</th><th>Pre-update check</th><th>Last result</th><th>Last check</th><th>Last update</th><th></th></tr></thead>
 <tbody>
-<?foreach ($dauNames as $dauName): $dauEntry = $dauState[$dauName] ?? []; $dauAttempt = $dauEntry['attempt'] ?? null;?>
+<?foreach ($dauNames as $dauName): $dauEntry = $dauState[$dauName] ?? []; $dauAttempt = $dauEntry['attempt'] ?? null; $dauOwn = $dauContainers[$dauName];?>
 <tr>
 <td><?=htmlspecialchars($dauName)?></td>
 <td><input type="checkbox" class="dau-container" data-container="<?=htmlspecialchars($dauName)?>"<?=in_array($dauName, $dauConfig['CONTAINERS'], true) ? ' checked' : ''?>></td>
-<td><?=isset($dauEntry['result']) ? htmlspecialchars(DockerAutoUpdate\Decision::label($dauEntry['result'])) : '–'?></td>
+<td><?=$dauOwn['window'] === '' ? 'global' : htmlspecialchars(DockerAutoUpdate\Window::describe($dauOwn['window']))?></td>
+<td><?=trim($dauOwn['script']) === '' ? '–' : ($dauOwn['precheck'] === 'container' ? 'in the container' : 'on the host')?></td>
+<td><?=$dauResult($dauEntry)?></td>
 <td><?=$dauWhen($dauEntry['checked'] ?? null)?></td>
 <td><?=$dauAttempt ? $dauWhen($dauAttempt['time']) . ($dauAttempt['ok'] ? '' : ' (failed)') : '–'?></td>
+<td><input type="button" class="dau-edit" data-container="<?=htmlspecialchars($dauName)?>" value="Settings"></td>
 </tr>
 <?endforeach;?>
 </tbody>
 </table>
+
+<div id="dau-dialog" class="dau-dialog" hidden>
+<div class="dau-dialog-box" role="dialog" aria-modal="true" aria-labelledby="dau-dialog-title">
+<h3 id="dau-dialog-title">Auto-update settings: <span class="dau-dialog-name"></span></h3>
+<dl>
+<dt>Apply updates:</dt>
+<dd><select name="dialog_window">
+<option value="global">As in the global settings (<?=htmlspecialchars(DockerAutoUpdate\Window::describe($dauConfig['WINDOW']))?>)</option>
+<option value="any">At any time</option>
+<option value="custom">Only in this window</option>
+</select>
+<?=$dauWindowFields()?></dd>
+</dl>
+<dl>
+<dt>Pre-update check:</dt>
+<dd><textarea name="dialog_script" class="dau-script" rows="12" spellcheck="false"
+placeholder="# for example: hold the update while someone is streaming&#10;sessions=$(curl -fsS 'http://localhost:32400/status/sessions?X-Plex-Token=…' | grep -o 'size=&quot;[0-9]*&quot;' | head -n 1)&#10;[ &quot;$sessions&quot; = 'size=&quot;0&quot;' ]"></textarea></dd>
+</dl>
+<dl>
+<dt>Run the check:</dt>
+<dd><select name="dialog_precheck">
+<option value="host">On the Unraid host (bash)</option>
+<option value="container">Inside the container (sh, via docker exec)</option>
+</select></dd>
+</dl>
+<p class="dau-hint">The update goes ahead when the script exits with 0; any other exit code holds it
+back until the next check. Leave the script empty for no check. It may run for
+<?=DockerAutoUpdate\Hooks::TIMEOUT?> seconds and finds the container's name in <code>$DAU_CONTAINER</code> and its image
+in <code>$DAU_IMAGE</code>. A check inside the container is skipped while the container is stopped.</p>
+<p class="dau-hint">If the container reports <em>healthy</em> before an update, it has to be healthy again
+within 5 minutes afterwards, or a warning goes out. This needs no setting: it applies to every
+container whose image has a health check.</p>
+<pre class="dau-test-output" hidden></pre>
+<p class="dau-dialog-buttons"><input type="button" class="dau-save" value="Save"><input type="button" class="dau-test" value="Test the check"><input type="button" class="dau-cancel" value="Cancel"><span class="dau-dialog-message"></span></p>
+</div>
+</div>
 <?endif;?>
 
 <script>
-function dauPost(data, done) {
-  $('#dau-message').removeClass('dau-error').text('');
-  return $.post('/plugins/docker-auto-update/include/Api.php', data, null, 'json')
-    .done(function(reply) {
-      $('#dau-message').text(data.action == 'check' ? ' Checking…' : ' Saved.');
-      if (done) done(reply);
-    })
-    .fail(function(xhr) {
-      var reply = xhr.responseJSON || {};
-      $('#dau-message').addClass('dau-error').text(' ' + (reply.error || 'Request failed'));
-    });
-}
-function dauSave(form) {
-  dauPost({action:'settings', interval:form.interval.value, notify:form.notify.value});
-}
 $(function() {
-  $('#dau-containers input.dau-container').change(function() {
-    var box = this;
-    box.disabled = true;
-    dauPost({action:'toggle', container:$(box).data('container'), enabled:box.checked ? '1' : '0'})
-      .fail(function() { box.checked = !box.checked; })
-      .always(function() { box.disabled = false; });
-  });
+  DockerAutoUpdateSettings.init(<?=json_encode($dauOptions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)?>);
 });
 </script>

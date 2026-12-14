@@ -1,7 +1,8 @@
 #!/usr/bin/env php
 <?php
 // Fake of Unraid's update_container: records the call and "pulls" the new image, unless the test
-// asked it to fail (fail-<name>) or to leave the digests disagreeing (mismatch-<name>).
+// asked it to fail (fail-<name>) or to leave the digests disagreeing (mismatch-<name>). The
+// recreated container's health becomes what health-after-<name> says ("exited" stops it).
 $name = rawurldecode($argv[1] ?? '');
 file_put_contents('/tmp/dau-test/updates', "$name\n", FILE_APPEND);
 if (is_file("/tmp/dau-test/fail-$name")) {
@@ -14,6 +15,12 @@ if (!is_file("/tmp/dau-test/mismatch-$name")) {
             $image = $ct['Image'];
             $fake['local'][$image] = $fake['remote'][$image];
             $ct['ImageId'] = $fake['images'][$image] = substr(md5($fake['remote'][$image]), 0, 12);
+            $after = trim((string) @file_get_contents("/tmp/dau-test/health-after-$name"));
+            if ($after === 'exited') {
+                $fake['state'][$name] = ['Status' => 'exited', 'Running' => false];
+            } elseif ($after !== '') {
+                $fake['state'][$name] = ['Status' => 'running', 'Running' => true, 'Health' => ['Status' => $after]];
+            }
         }
     }
     unset($ct);

@@ -1,14 +1,23 @@
 {
   "containers": [
-    { "Name": "partyslop", "Image": "ghcr.io/teasit/partyslop:latest", "ImageId": "111111111111", "Manager": "dockerman" },
-    { "Name": "web", "Image": "library/nginx:latest", "ImageId": "222222222222", "Manager": "dockerman" },
-    { "Name": "stale", "Image": "example/stale:1", "ImageId": "333333333333", "Manager": "dockerman" },
-    { "Name": "immich_server", "Image": "ghcr.io/immich-app/immich-server:release", "ImageId": "555555555555", "Manager": "composeman" },
-    { "Name": "broken", "Image": "example/broken:latest", "ImageId": "666666666666", "Manager": "dockerman" },
-    { "Name": "mirror", "Image": "example/mirror:latest", "ImageId": "777777777777", "Manager": "dockerman" },
-    { "Name": "flaky", "Image": "example/flaky:latest", "ImageId": "888888888888", "Manager": "dockerman" },
-    { "Name": "pinned", "Image": "example/pinned@sha256:abc", "ImageId": "999999999999", "Manager": "dockerman" },
-    { "Name": "other", "Image": "example/other:latest", "ImageId": "aaaaaaaaaaaa", "Manager": "dockerman" }
+    {"Name": "partyslop", "Image": "ghcr.io/teasit/partyslop:latest", "ImageId": "111111111111", "Manager": "dockerman"},
+    {"Name": "web", "Image": "library/nginx:latest", "ImageId": "222222222222", "Manager": "dockerman"},
+    {"Name": "stale", "Image": "example/stale:1", "ImageId": "333333333333", "Manager": "dockerman"},
+    {"Name": "immich_server", "Image": "ghcr.io/immich-app/immich-server:release", "ImageId": "555555555555", "Manager": "composeman"},
+    {"Name": "broken", "Image": "example/broken:latest", "ImageId": "666666666666", "Manager": "dockerman"},
+    {"Name": "mirror", "Image": "example/mirror:latest", "ImageId": "777777777777", "Manager": "dockerman"},
+    {"Name": "flaky", "Image": "example/flaky:latest", "ImageId": "888888888888", "Manager": "dockerman"},
+    {"Name": "pinned", "Image": "example/pinned@sha256:abc", "ImageId": "999999999999", "Manager": "dockerman"},
+    {"Name": "other", "Image": "example/other:latest", "ImageId": "aaaaaaaaaaaa", "Manager": "dockerman"},
+    {"Name": "nightly", "Image": "example/nightly:latest", "ImageId": "b00000000000", "Manager": "dockerman"},
+    {"Name": "anytime", "Image": "example/anytime:latest", "ImageId": "b00000000001", "Manager": "dockerman"},
+    {"Name": "guarded", "Image": "example/guarded:latest", "ImageId": "b00000000002", "Manager": "dockerman"},
+    {"Name": "inside", "Image": "example/inside:latest", "ImageId": "b00000000003", "Manager": "dockerman"},
+    {"Name": "badcheck", "Image": "example/badcheck:latest", "ImageId": "b00000000004", "Manager": "dockerman"},
+    {"Name": "healthy", "Image": "example/healthy:latest", "ImageId": "b00000000005", "Manager": "dockerman"},
+    {"Name": "sick", "Image": "example/sick:latest", "ImageId": "b00000000006", "Manager": "dockerman"},
+    {"Name": "wassick", "Image": "example/wassick:latest", "ImageId": "b00000000007", "Manager": "dockerman"},
+    {"Name": "slow", "Image": "example/slow:latest", "ImageId": "b00000000008", "Manager": "dockerman"}
   ],
   "remote": {
     "ghcr.io/teasit/partyslop:latest": "sha256:partyslop-new",
@@ -16,7 +25,16 @@
     "example/stale:1": "sha256:stale",
     "example/mirror:latest": "sha256:mirror-new",
     "example/flaky:latest": "sha256:flaky-new",
-    "example/other:latest": "sha256:other-new"
+    "example/other:latest": "sha256:other-new",
+    "example/nightly:latest": "sha256:nightly-new",
+    "example/anytime:latest": "sha256:anytime-new",
+    "example/guarded:latest": "sha256:guarded-new",
+    "example/inside:latest": "sha256:inside-new",
+    "example/badcheck:latest": "sha256:badcheck-new",
+    "example/healthy:latest": "sha256:healthy-new",
+    "example/sick:latest": "sha256:sick-new",
+    "example/wassick:latest": "sha256:wassick-new",
+    "example/slow:latest": "sha256:slow-new"
   },
   "local": {
     "ghcr.io/teasit/partyslop:latest": "sha256:partyslop-old",
@@ -25,7 +43,16 @@
     "example/broken:latest": "sha256:broken",
     "example/mirror:latest": "sha256:mirror-old",
     "example/flaky:latest": "sha256:flaky-old",
-    "example/other:latest": "sha256:other-old"
+    "example/other:latest": "sha256:other-old",
+    "example/nightly:latest": "sha256:nightly-old",
+    "example/anytime:latest": "sha256:anytime-old",
+    "example/guarded:latest": "sha256:guarded-old",
+    "example/inside:latest": "sha256:inside-old",
+    "example/badcheck:latest": "sha256:badcheck-old",
+    "example/healthy:latest": "sha256:healthy-old",
+    "example/sick:latest": "sha256:sick-old",
+    "example/wassick:latest": "sha256:wassick-old",
+    "example/slow:latest": "sha256:slow-old"
   },
   "images": {
     "ghcr.io/teasit/partyslop:latest": "111111111111",
@@ -33,6 +60,49 @@
     "example/stale:1": "444444444444",
     "example/mirror:latest": "777777777777",
     "example/flaky:latest": "888888888888",
-    "example/other:latest": "aaaaaaaaaaaa"
+    "example/other:latest": "aaaaaaaaaaaa",
+    "example/nightly:latest": "b00000000000",
+    "example/anytime:latest": "b00000000001",
+    "example/guarded:latest": "b00000000002",
+    "example/inside:latest": "b00000000003",
+    "example/badcheck:latest": "b00000000004",
+    "example/healthy:latest": "b00000000005",
+    "example/sick:latest": "b00000000006",
+    "example/wassick:latest": "b00000000007",
+    "example/slow:latest": "b00000000008"
+  },
+  "state": {
+    "inside": {
+      "Status": "running",
+      "Running": true
+    },
+    "healthy": {
+      "Status": "running",
+      "Running": true,
+      "Health": {
+        "Status": "healthy"
+      }
+    },
+    "sick": {
+      "Status": "running",
+      "Running": true,
+      "Health": {
+        "Status": "healthy"
+      }
+    },
+    "wassick": {
+      "Status": "running",
+      "Running": true,
+      "Health": {
+        "Status": "unhealthy"
+      }
+    },
+    "slow": {
+      "Status": "running",
+      "Running": true,
+      "Health": {
+        "Status": "healthy"
+      }
+    }
   }
 }
