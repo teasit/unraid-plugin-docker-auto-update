@@ -23,27 +23,30 @@ https://github.com/teasit/unraid-plugin-docker-auto-update/releases/latest/downl
 
 Settings can be found under **Settings → User Utilities → Docker Auto Update**.
 
-- **Update window:** apply updates at any time, or only in a window such as `02:00`–`05:00` on
-  some days of the week. A window whose end is before its start runs past midnight. New images are
-  looked for at any time, and the settings page shows "waiting for the update window" until the
-  window opens.
-- **Per container** (the *Settings* button in its row): its own update window (or any time, or
-  the global one), and a **pre-update check**: a shell script, as many lines as you like, that
-  runs before each update, with bash on the Unraid host or with sh inside the container
-  (`docker exec`). The update goes ahead when it exits 0; otherwise it waits for the next check.
-  *Test the check* runs the script once and shows its exit code and output.
-- **Health check:** if a container reports *healthy* before an update, it has to be healthy again
-  within 5 minutes afterwards, or a warning notification goes out. Containers without a health
-  check, or that were not healthy before, get no warning.
+<img width="1266" height="582" alt="unraid-docker-auto-update-global-settings" src="https://github.com/user-attachments/assets/85502d67-f484-4f6f-b881-d04a4bc6b728" />
 
-A pre-update check that holds back a Plex update while someone is streaming, run on the host:
+Global settings apply to all containers, unless container-specific settings are applied.
+
+<img width="2380" height="472" alt="unraid-docker-auto-update-container-specific-settings" src="https://github.com/user-attachments/assets/2eaabd33-a7b1-4b86-acbd-3c6b30b06b26" />
+
+Users can add **pre-update checks** to hold back updates while a service is being used. For example, to hold back a Plex update while someone is streaming (requires API Token), run on the host:
 
 ```sh
 sessions=$(curl -fsS "http://localhost:32400/status/sessions?X-Plex-Token=YOUR_TOKEN" | grep -o 'size="[0-9]*"' | head -n 1)
 [ "$sessions" = 'size="0"' ]
 ```
-<img width="932" height="461" alt="image" src="https://github.com/user-attachments/assets/e6f56db0-6d81-45d9-930c-9f3a9b680821" />
 
+And similarly for Jellyfin (also requires an API token):
+
+```sh
+sessions=$(curl -fsS -H 'Authorization: MediaBrowser Token="YOUR_API_KEY"' http://localhost:8096/Sessions) || exit 1
+! printf '%s' "$sessions" | grep -q '"NowPlayingItem"'
+```
+
+Both hold the update back if the server can't be asked, as well as while something is playing
+(paused counts as playing).
+
+<img width="1184" height="836" alt="unraid-docker-auto-update-container-specific-settings" src="https://github.com/user-attachments/assets/7133b69f-9dd5-4315-9915-e5e04035f305" />
 
 ### Development builds
 
