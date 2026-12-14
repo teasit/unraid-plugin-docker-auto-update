@@ -13,7 +13,7 @@ $dauOptions = [
     'containers' => (new DockerAutoUpdate\Config())->load()['CONTAINERS'],
     'api' => '/plugins/docker-auto-update/include/Api.php',
     'label' => 'auto-update',
-    'title' => 'Update this container as soon as a new image is published (Settings › Docker Auto Update)',
+    'title' => 'Update this container when a new image is published, inside its update window (Settings › Docker Auto Update)',
 ];
 ?>
 <link type="text/css" rel="stylesheet" href="<?autov('/plugins/docker-auto-update/styles/docker-auto-update.css')?>">

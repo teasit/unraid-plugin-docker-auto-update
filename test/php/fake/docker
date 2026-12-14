@@ -1,0 +1,33 @@
+#!/usr/bin/env php
+<?php
+// Fake docker CLI: only what the plugin runs.
+//   docker inspect --format '{{json .State}}' NAME   the "state" of NAME in /tmp/dau-test/docker.json
+//   docker inspect --format '{{.Config.Image}}' NAME
+//   docker exec [-e K=V]... NAME command...          runs the command here, records NAME in /tmp/dau-test/exec
+$fake = json_decode(file_get_contents('/tmp/dau-test/docker.json'), true);
+$args = array_slice($argv, 1);
+$verb = array_shift($args);
+if ($verb === 'inspect') {
+    [, $format, $name] = $args;
+    $ct = current(array_filter($fake['containers'], fn ($c) => $c['Name'] === $name));
+    if ($ct === false || !isset($fake['state'][$name])) {
+        fwrite(STDERR, "Error: No such object: $name\n");
+        exit(1);
+    }
+    echo str_contains($format, '.State') ? json_encode($fake['state'][$name]) : $ct['Image'], "\n";
+    exit(0);
+}
+if ($verb === 'exec') {
+    $env = getenv();
+    while ($args && $args[0] === '-e') {
+        [$key, $value] = explode('=', $args[1], 2);
+        $env[$key] = $value;
+        $args = array_slice($args, 2);
+    }
+    $name = array_shift($args);
+    file_put_contents('/tmp/dau-test/exec', "$name\n", FILE_APPEND);
+    $process = proc_open($args, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes, null, $env);
+    exit(proc_close($process));
+}
+fwrite(STDERR, "fake docker: unsupported: $verb\n");
+exit(2);

@@ -7,7 +7,8 @@ Auto-update interval is configurable. The update is applied using Unraid's own u
 > Requires Unraid 7.0 or newer.
   
 > [!WARNING]
-> An update restarts the container. Only tick containers where a restart at any time is fine.
+> An update restarts the container. Limit updates to an update window, or give the container a
+> pre-update check, if a restart at any time is not fine.
 
 <img width="436" height="182" alt="image" src="https://github.com/user-attachments/assets/f1452b8c-ecbf-461a-b087-c23332c8bc72" />
 
@@ -21,6 +22,26 @@ https://github.com/teasit/unraid-plugin-docker-auto-update/releases/latest/downl
 ```
 
 Settings can be found under **Settings → User Utilities → Docker Auto Update**.
+
+- **Update window:** apply updates at any time, or only in a window such as `02:00`–`05:00` on
+  some days of the week. A window whose end is before its start runs past midnight. New images are
+  looked for at any time, and the settings page shows "waiting for the update window" until the
+  window opens.
+- **Per container** (the *Settings* button in its row): its own update window (or any time, or
+  the global one), and a **pre-update check**: a shell script, as many lines as you like, that
+  runs before each update, with bash on the Unraid host or with sh inside the container
+  (`docker exec`). The update goes ahead when it exits 0; otherwise it waits for the next check.
+  *Test the check* runs the script once and shows its exit code and output.
+- **Health check:** if a container reports *healthy* before an update, it has to be healthy again
+  within 5 minutes afterwards, or a warning notification goes out. Containers without a health
+  check, or that were not healthy before, get no warning.
+
+A pre-update check that holds back a Plex update while someone is streaming, run on the host:
+
+```sh
+sessions=$(curl -fsS "http://localhost:32400/status/sessions?X-Plex-Token=YOUR_TOKEN" | grep -o 'size="[0-9]*"' | head -n 1)
+[ "$sessions" = 'size="0"' ]
+```
 <img width="932" height="461" alt="image" src="https://github.com/user-attachments/assets/e6f56db0-6d81-45d9-930c-9f3a9b680821" />
 
 
@@ -45,8 +66,16 @@ Unraid finds the package there, checks its SHA256 against the `.plg`, and skips 
   step starts the loop, and Unraid reinstalls plugins at every boot.
 - For each ticked container, the check compares the registry digest of the container's image
   tag with the local image. It also notices when a newer image is already pulled but the container
-  still runs the old one. If either is out of date, it runs Unraid's
+  still runs the old one. If either is out of date, inside the container's update window and once
+  its pre-update check (if any) exits 0, it runs Unraid's
   `dynamix.docker.manager/scripts/update_container`.
+- While a container waits for its window, the loop wakes up when the window opens, even if that is
+  sooner than the check interval. The window is checked again before each container, so an update
+  never starts after the window has closed. An update that is already running finishes.
+- The pre-update check runs with `$DAU_CONTAINER` and `$DAU_IMAGE` set and may take 60 seconds.
+  "Not now" (any exit code but 0) is logged once. A check that cannot run at all (command not
+  found, timeout) also sends a warning notification once. A check inside the container is skipped
+  while the container is stopped.
 - It never loops. If the registry and the local image still disagree after an update, the plugin
   waits for the next new image. After a failed update, it retries after an hour, or as soon as a
   newer image appears.
@@ -54,8 +83,11 @@ Unraid finds the package there, checks its SHA256 against the `.plg`, and skips 
   way while you update containers from the Docker tab.
 - Messages go to the syslog with the tag `docker-auto-update`. Each lasting problem, such as a
   registry that can't be reached, is logged once.
-- Files: settings in `/boot/config/plugins/docker-auto-update/docker-auto-update.cfg`, the last
-  results in `/var/local/docker-auto-update/state.json` (RAM).
+- Files: settings in `/boot/config/plugins/docker-auto-update/docker-auto-update.cfg` (global
+  settings, then a `[container:NAME]` section per container), pre-update checks in
+  `/boot/config/plugins/docker-auto-update/precheck/NAME.sh`, the last results in
+  `/var/local/docker-auto-update/state.json` (RAM). Settings from 0.1 (`CONTAINERS="a,b"`) still
+  load and are written the new way on the next save.
 
 Removing the plugin stops the loop and deletes its files, including the settings.
 
@@ -72,7 +104,8 @@ src/                     the package: copied to / on the server
   usr/local/emhttp/plugins/docker-auto-update/
     DockerAutoUpdate.page      settings page
     DockerAutoUpdateTab.page   loads javascript/docker-tab.js on every page (Menu="Buttons")
-    include/                   Config, Decision (pure logic), State, Api.php (POST endpoint)
+    include/                   Config, Decision and Window (pure logic), Hooks (pre-update check,
+                               container health), State, Api.php (POST endpoint)
     scripts/                   check.php, daemon, rc.docker-auto-update
 plugin/docker-auto-update.plg  .plg template, filled in by scripts/build.sh
 scripts/build.sh         builds dist/*.txz and dist/docker-auto-update.plg
@@ -83,7 +116,7 @@ templates/, ca_profile.xml     Community Apps listing
 ```sh
 npm ci
 npm run lint        # shellcheck, node --check
-npm test            # Docker tab script with jsdom, against Unraid's row markup
+npm test            # Docker tab and settings page scripts with jsdom
 npm run test:php    # in php:8.3-cli: PHP lint, unit tests, integration tests against a fake Unraid
 npm run test:build  # builds twice and checks the .plg as Unraid reads it
 npm run build       # dist/

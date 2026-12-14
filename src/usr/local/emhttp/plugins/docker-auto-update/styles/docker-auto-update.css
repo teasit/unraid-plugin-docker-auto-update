@@ -23,3 +23,66 @@
   color: #e22828;
   margin-left: 8px;
 }
+
+/* update window: start, end and day boxes */
+.dau-window[hidden] {
+  display: none;
+}
+.dau-window input[type="time"] {
+  width: auto;
+  min-width: 0;
+}
+.dau-days label {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.dau-days input {
+  margin: 0 2px 0 0;
+  vertical-align: middle;
+}
+
+/* per-container dialog */
+.dau-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+.dau-dialog[hidden] {
+  display: none;
+}
+.dau-dialog-box {
+  width: min(900px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 16px 24px;
+  border-radius: 4px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+.dau-dialog-box h3 {
+  margin-top: 0;
+}
+.dau-script {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: monospace;
+  white-space: pre;
+  tab-size: 4;
+}
+.dau-hint {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+.dau-test-output {
+  max-height: 200px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  white-space: pre-wrap;
+}
+.dau-dialog-message {
+  margin-left: 8px;
+}

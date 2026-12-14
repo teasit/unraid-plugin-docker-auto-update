@@ -15,6 +15,7 @@ final class Decision
     public const NO_LOCAL = 'no-local';
     public const DONE = 'done';
     public const BACKOFF = 'backoff';
+    public const WAITING = 'waiting';
 
     // results only check.php records
     public const UPDATED = 'updated';
@@ -22,6 +23,8 @@ final class Decision
     public const MISSING = 'missing';
     public const UNMANAGED = 'unmanaged';
     public const ERROR = 'error';
+    public const BLOCKED = 'blocked';
+    public const UNHEALTHY = 'unhealthy';
 
     /** after a failed update, wait this long before trying the same image again */
     public const RETRY_AFTER = 3600;
@@ -34,11 +37,14 @@ final class Decision
         self::NO_LOCAL => 'skipped: local image has no registry digest',
         self::DONE => 'updated, but the registry still reports another digest',
         self::BACKOFF => 'last update failed, retrying later',
+        self::WAITING => 'update pending, waiting for the update window',
         self::UPDATED => 'updated',
         self::FAILED => 'update failed',
         self::MISSING => 'container not found',
         self::UNMANAGED => 'skipped: not created from an Unraid template',
         self::ERROR => 'check failed, see the syslog',
+        self::BLOCKED => 'update pending, held back by the pre-update check',
+        self::UNHEALTHY => 'updated, but the container is not healthy',
     ];
 
     /**
@@ -48,6 +54,7 @@ final class Decision
      * @param string|null $containerImage id of the image the container was created from
      * @param string|null $tagImage       id of the local image the tag points to now
      * @param array{digest:string, ok:bool, time:int}|null $attempt the last update this plugin ran
+     * @param bool        $inWindow       whether the container's update window is open
      */
     public static function evaluate(
         string $image,
@@ -57,6 +64,7 @@ final class Decision
         ?string $tagImage,
         ?array $attempt,
         int $now,
+        bool $inWindow = true,
     ): string {
         if (str_contains($image, '@')) {
             return self::PINNED;
@@ -82,7 +90,8 @@ final class Decision
                 return self::BACKOFF;
             }
         }
-        return self::UPDATE;
+        // checking happens at any time; only the update (a restart) waits for the window
+        return $inWindow ? self::UPDATE : self::WAITING;
     }
 
     public static function label(string $result): string
