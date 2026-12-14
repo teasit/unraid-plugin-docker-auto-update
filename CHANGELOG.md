@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/teasit/unraid-plugin-docker-auto-update/compare/v0.2.0...v0.2.1) (2026-12-14)
+
+
+### Bug fixes
+
+* checks no longer fail with "$store … null given" on Unraid ([81fb2c0](https://github.com/teasit/unraid-plugin-docker-auto-update/commit/81fb2c029a7c2fcfb04d10bea88a60622a54ae0d))
+
 ## [0.2.0](https://github.com/teasit/unraid-plugin-docker-auto-update/compare/v0.1.0...v0.2.0) (2026-12-14)
 
 
