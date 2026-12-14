@@ -3,6 +3,9 @@
 // /tmp/dau-test/docker.json. Like the real file it relies on globals, so the test also proves that
 // check.php includes it at file scope.
 file_put_contents('/tmp/dau-test/loaded', "DockerClient.php\n", FILE_APPEND);
+// Like the real file (through Translations.php), clear globals that check.php might want to use.
+unset($return, $jscript, $root, $help, $store, $uri, $more, $text);
+$config = $client = $updater = $state = $lock = $name = $entry = null;
 $dauFake = json_decode(file_get_contents('/tmp/dau-test/docker.json'), true);
 $dockerManPaths = ['update-status' => '/tmp/dau-test/status.json'];
 
