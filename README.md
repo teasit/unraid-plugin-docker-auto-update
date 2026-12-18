@@ -106,7 +106,7 @@ sorts correctly as text. Git tags, GitHub releases and the changelog use semanti
 src/                     the package: copied to / on the server
   usr/local/emhttp/plugins/docker-auto-update/
     DockerAutoUpdate.page      settings page
-    DockerAutoUpdateTab.page   loads javascript/docker-tab.js on every page (Menu="Buttons")
+    DockerAutoUpdateTab.page   loads javascript/docker-tab.js on the Docker page (Menu="Buttons" + Cond)
     include/                   Config, Decision and Window (pure logic), Hooks (pre-update check,
                                container health), State, Api.php (POST endpoint)
     scripts/                   check.php, daemon, rc.docker-auto-update
