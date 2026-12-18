@@ -2,6 +2,9 @@ Menu="Buttons"
 Link="nav-user"
 Cond="basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)) == 'Docker'"
 ---
+<!-- This hides the button from appearing in the header menu.  The class is the filename of the .page file -->
+<style>.DockerAutoUpdateTab { display:none; }</style>
+
 <?php
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
