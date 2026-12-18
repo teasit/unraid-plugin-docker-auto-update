@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.2](https://github.com/teasit/unraid-plugin-docker-auto-update/compare/v0.2.1...v0.2.2) (2026-12-18)
+
+
+### Bug fixes
+
+* always hide the header button ([22e34d9](https://github.com/teasit/unraid-plugin-docker-auto-update/commit/22e34d9c507a2284325e20241b1a410b28c251ef))
+* hide the header button on the sidebar themes too ([95096ba](https://github.com/teasit/unraid-plugin-docker-auto-update/commit/95096ba79f169abf5098cf9efc77408ab6b728c0))
+* load the Docker tab script only on the Docker page ([cb2e97d](https://github.com/teasit/unraid-plugin-docker-auto-update/commit/cb2e97d7132236ecfbb601db8450b3a266408ee8))
+
 ## [0.2.1](https://github.com/teasit/unraid-plugin-docker-auto-update/compare/v0.2.0...v0.2.1) (2026-12-14)
 
 
