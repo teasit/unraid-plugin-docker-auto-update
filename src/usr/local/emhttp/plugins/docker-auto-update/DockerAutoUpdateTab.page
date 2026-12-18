@@ -1,12 +1,13 @@
 Menu="Buttons"
 Link="nav-user"
+Cond="basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)) == 'Docker'"
 ---
 <?php
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // "Buttons" pages are included in the head of every webGui page; this is how plugins add to pages
-// they don't own (Unraid's own PluginHelpers.page does the same). Link="nav-user" keeps it from
-// adding a button. The script only acts when the page has the Docker tab's container list.
+// they don't own (Unraid's own PluginHelpers.page does the same). Cond= limits this one to the
+// Docker page, so no other page loads it. Link="nav-user" keeps it from adding a button.
 
 require_once "$docroot/plugins/docker-auto-update/include/Config.php";
 $dauOptions = [
