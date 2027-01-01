@@ -238,12 +238,14 @@ expect_not_in "the 0.1 list is gone" 'CONTAINERS=' "$cfg"
 expect "ticking a box wakes the loop" yes "$([[ -e /var/run/docker-auto-update/wake ]] && echo yes)"
 expect "toggle off" '{"containers":["newbox"]}' "$(api POST 'action=toggle&container=partyslop&enabled=0')"
 expect "invalid name" '{"error":"invalid container name"}' "$(api POST 'action=toggle&container=a,b&enabled=1')"
-expect "settings" '{"config":{"INTERVAL":15,"NOTIFY":"none","WINDOW":"Sat,Sun 02:00-05:00","CONTAINERS":["newbox"],"OPTIONS":[]}}' \
-  "$(api POST 'action=settings&interval=15&notify=none&window=sun,sat 2:00-05:00')"
+expect "settings" '{"config":{"INTERVAL":15,"NOTIFY":"none","WINDOW":"Sat,Sun 02:00-05:00","TAB_VIEW":"advanced","CONTAINERS":["newbox"],"OPTIONS":[]}}' \
+  "$(api POST 'action=settings&interval=15&notify=none&window=sun,sat 2:00-05:00&tab_view=advanced')"
 expect_in "settings saved" 'INTERVAL="15"' "$cfg"
 expect_in "window saved" 'WINDOW="Sat,Sun 02:00-05:00"' "$cfg"
-expect "invalid interval" '{"error":"invalid settings"}' "$(api POST 'action=settings&interval=7&notify=none')"
-expect "invalid window" '{"error":"invalid update window"}' "$(api POST 'action=settings&interval=1&notify=none&window=soon')"
+expect_in "Docker tab view saved" 'TAB_VIEW="advanced"' "$cfg"
+expect "invalid interval" '{"error":"invalid settings"}' "$(api POST 'action=settings&interval=7&notify=none&tab_view=all')"
+expect "invalid Docker tab view" '{"error":"invalid settings"}' "$(api POST 'action=settings&interval=1&notify=none&tab_view=moon')"
+expect "invalid window" '{"error":"invalid update window"}' "$(api POST 'action=settings&interval=1&notify=none&tab_view=all&window=soon')"
 expect "container settings" '{"options":{"window":"any","precheck":"container"},"script":"exit 0\n"}' \
   "$(api POST 'action=container&container=newbox&window=any&precheck=container&script=exit%200')"
 expect_in "container window saved" 'window="any"' "$cfg"

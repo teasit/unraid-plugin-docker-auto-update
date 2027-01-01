@@ -89,7 +89,7 @@
         message.addClass("dau-error").text(` ${window.error}`);
         return;
       }
-      post({ action: "settings", interval: field("interval").value, notify: field("notify").value, window: window.value });
+      post({ action: "settings", interval: field("interval").value, notify: field("notify").value, window: window.value, tab_view: field("tab_view").value });
     });
     form.querySelector(".dau-check").addEventListener("click", () => post({ action: "check" }));
 

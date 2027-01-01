@@ -44,14 +44,14 @@ same('parseContainers keeps valid unique names in order',
     Config::parseContainers(explode(',', 'web, db,,web, bad name,-dash,my.app-1,a_b,"quoted"')));
 same('isValidName rejects a comma', false, Config::isValidName('a,b'));
 same('isValidName rejects an empty name', false, Config::isValidName(''));
-$empty = ['INTERVAL' => 1, 'NOTIFY' => 'all', 'WINDOW' => '', 'CONTAINERS' => [], 'OPTIONS' => []];
+$empty = ['INTERVAL' => 1, 'NOTIFY' => 'all', 'WINDOW' => '', 'TAB_VIEW' => 'all', 'CONTAINERS' => [], 'OPTIONS' => []];
 same('normalize falls back on bad values',
     array_replace($empty, ['CONTAINERS' => ['x']]),
-    Config::normalize(['INTERVAL' => '7', 'NOTIFY' => 'loud', 'WINDOW' => '25:00-26:00', 'CONTAINERS' => 'x']));
+    Config::normalize(['INTERVAL' => '7', 'NOTIFY' => 'loud', 'WINDOW' => '25:00-26:00', 'TAB_VIEW' => 'moon', 'CONTAINERS' => 'x']));
 same('normalize keeps good values',
-    ['INTERVAL' => 15, 'NOTIFY' => 'none', 'WINDOW' => 'Sat,Sun 02:00-05:00', 'CONTAINERS' => ['a', 'b'],
+    ['INTERVAL' => 15, 'NOTIFY' => 'none', 'WINDOW' => 'Sat,Sun 02:00-05:00', 'TAB_VIEW' => 'advanced', 'CONTAINERS' => ['a', 'b'],
         'OPTIONS' => ['a' => ['window' => 'any', 'precheck' => 'container']]],
-    Config::normalize(['INTERVAL' => '15', 'NOTIFY' => 'none', 'WINDOW' => 'sun,sat 2:00-05:00', 'CONTAINERS' => ['a', 'b'],
+    Config::normalize(['INTERVAL' => '15', 'NOTIFY' => 'none', 'WINDOW' => 'sun,sat 2:00-05:00', 'TAB_VIEW' => 'advanced', 'CONTAINERS' => ['a', 'b'],
         'OPTIONS' => ['a' => ['window' => 'ANY', 'precheck' => 'container']]]));
 same('normalize drops options that are all defaults, bad names and bad values',
     ['b' => ['window' => '', 'precheck' => 'container'], 'c' => ['window' => '01:00-02:00', 'precheck' => 'host']],
@@ -61,10 +61,10 @@ same('normalize drops options that are all defaults, bad names and bad values',
         'c' => ['window' => '1:00-2:00', 'precheck' => 'moon'],
         'bad name' => ['window' => 'any'],
     ]])['OPTIONS']);
-$full = ['INTERVAL' => 5, 'NOTIFY' => 'failures', 'WINDOW' => '02:00-05:00', 'CONTAINERS' => ['a', 'b'],
+$full = ['INTERVAL' => 5, 'NOTIFY' => 'failures', 'WINDOW' => '02:00-05:00', 'TAB_VIEW' => 'advanced', 'CONTAINERS' => ['a', 'b'],
     'OPTIONS' => ['b' => ['window' => 'any', 'precheck' => 'host'], 'off' => ['window' => '', 'precheck' => 'container']]];
 same('serialize writes the globals and a section per container',
-    "INTERVAL=\"5\"\nNOTIFY=\"failures\"\nWINDOW=\"02:00-05:00\"\n"
+    "INTERVAL=\"5\"\nNOTIFY=\"failures\"\nWINDOW=\"02:00-05:00\"\nTAB_VIEW=\"advanced\"\n"
     . "\n[container:a]\nenabled=\"1\"\n"
     . "\n[container:b]\nenabled=\"1\"\nwindow=\"any\"\n"
     . "\n[container:off]\nenabled=\"0\"\nprecheck=\"container\"\n",

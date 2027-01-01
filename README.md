@@ -27,6 +27,9 @@ Settings can be found under **Settings → User Utilities → Docker Auto Update
 
 Global settings apply to all containers, unless container-specific settings are applied.
 
+To keep the Docker tab's Basic View tidy, set **Show the checkbox on the Docker tab** to
+**Only in Advanced View**.
+
 <img width="2380" height="472" alt="unraid-docker-auto-update-container-specific-settings" src="https://github.com/user-attachments/assets/2eaabd33-a7b1-4b86-acbd-3c6b30b06b26" />
 
 Users can add **pre-update checks** to hold back updates while a service is being used. For example, to hold back a Plex update while someone is streaming (requires API Token), run on the host:
