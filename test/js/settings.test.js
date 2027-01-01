@@ -26,6 +26,7 @@ const PAGE = `
   <select name="interval"><option value="1">1</option><option value="15">15</option></select>
   <select name="window_mode"><option value="any">any</option><option value="window">window</option></select>${fields}
   <select name="notify"><option value="all">all</option></select>
+  <select name="tab_view"><option value="all">all</option><option value="advanced">advanced</option></select>
   <input type="button" class="dau-apply"><input type="button" class="dau-check"><span id="dau-message"></span>
 </form>
 <table id="dau-containers"><tbody><tr>
@@ -89,8 +90,9 @@ test("global settings: shows the saved window and saves a new one", () => {
   assert.equal(S.readWindow(globalFields), "Sat,Sun 02:00-05:00");
 
   globalFields.querySelector('input[value="1"]').checked = true;
+  form.querySelector("[name=tab_view]").value = "advanced";
   click(window, form.querySelector(".dau-apply"));
-  assert.deepEqual(posts[0].data, { action: "settings", interval: "1", notify: "all", window: "Mon,Sat,Sun 02:00-05:00" });
+  assert.deepEqual(posts[0].data, { action: "settings", interval: "1", notify: "all", window: "Mon,Sat,Sun 02:00-05:00", tab_view: "advanced" });
 
   mode.value = "any";
   change(window, mode);

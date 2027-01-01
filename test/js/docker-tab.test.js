@@ -18,7 +18,7 @@ const rows = read("../fixtures/docker-list.html");
 const OPTIONS = { containers: ["partyslop"], api: "/plugins/docker-auto-update/include/Api.php", label: "auto-update" };
 
 function page(body = `<table id="docker_containers"><tbody id="docker_list">${rows}</tbody></table>`) {
-  const dom = new JSDOM(`<!doctype html><html><body>${body}</body></html>`, { runScripts: "outside-only" });
+  const dom = new JSDOM(`<!doctype html><html><body>${body}</body></html>`, { runScripts: "outside-only", url: "http://tower/Docker" });
   const { window } = dom;
   window.eval(jquery);
   window.eval(script);
@@ -65,6 +65,35 @@ test("puts the checkboxes back when Unraid reloads the list", async () => {
   document.getElementById("docker_list").innerHTML = rows; // what loadlist() does
   await tick();
   assert.deepEqual(toggles(document), { partyslop: true, "my.app-1": false });
+});
+
+test("advanced view only: follows Unraid's view switch, also after a reload of the list", async () => {
+  const { window, document } = page();
+  const $ = window.jQuery;
+  const shown = () => [...document.querySelectorAll("[data-dau-container]")].map((label) => window.getComputedStyle(label.parentElement).display);
+  window.DockerAutoUpdate.init({ ...OPTIONS, view: "advanced" });
+  assert.deepEqual(toggles(document), { partyslop: true, "my.app-1": false });
+  assert.deepEqual(shown(), ["none", "none"]);
+
+  // what the switch on the Docker tab does, without the animation
+  $(".advanced").toggle();
+  document.cookie = "docker_listview_mode=advanced";
+  assert.deepEqual(shown(), ["block", "block"]);
+
+  document.getElementById("docker_list").innerHTML = rows;
+  $(".advanced").show(); // loadlist() does this before the observer runs
+  await tick();
+  assert.deepEqual(shown(), ["block", "block"]);
+
+  $(".advanced").toggle();
+  assert.deepEqual(shown(), ["none", "none"]);
+});
+
+test("all views: Unraid's view switch leaves the checkbox alone", () => {
+  const { window, document } = page();
+  window.DockerAutoUpdate.init({ ...OPTIONS, view: "all" });
+  assert.equal(document.querySelectorAll("[data-dau-container]").length, 2);
+  assert.equal(document.querySelector(".advanced [data-dau-container]"), null);
 });
 
 test("ticking a box saves it and keeps the server's list", async () => {

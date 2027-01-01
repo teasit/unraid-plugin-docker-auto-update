@@ -6,6 +6,7 @@
 //
 //   action=toggle    container=<name> enabled=1|0
 //   action=settings  interval=<minutes> notify=all|failures|none window=<window, empty: any time>
+//                    tab_view=all|advanced
 //   action=container container=<name> window=<'' (global) | any | window> precheck=host|container
 //                    script=<pre-update check script, empty: none>
 //   action=test      container=<name> precheck=host|container script=<script>: run it once, now
@@ -83,17 +84,20 @@ try {
         case 'settings':
             $interval = (int) ($_POST['interval'] ?? 0);
             $notify = (string) ($_POST['notify'] ?? '');
+            $view = (string) ($_POST['tab_view'] ?? '');
             $window = Window::normalize((string) ($_POST['window'] ?? ''));
-            if (!in_array($interval, Config::INTERVALS, true) || !in_array($notify, Config::NOTIFY, true)) {
+            if (!in_array($interval, Config::INTERVALS, true) || !in_array($notify, Config::NOTIFY, true)
+                || !in_array($view, Config::TAB_VIEW, true)) {
                 dau_reply(400, ['error' => 'invalid settings']);
             }
             if ($window === null) {
                 dau_reply(400, ['error' => 'invalid update window']);
             }
-            $saved = $config->update(function (array $current) use ($interval, $notify, $window): array {
+            $saved = $config->update(function (array $current) use ($interval, $notify, $window, $view): array {
                 $current['INTERVAL'] = $interval;
                 $current['NOTIFY'] = $notify;
                 $current['WINDOW'] = $window;
+                $current['TAB_VIEW'] = $view;
                 return $current;
             });
             dau_wake();

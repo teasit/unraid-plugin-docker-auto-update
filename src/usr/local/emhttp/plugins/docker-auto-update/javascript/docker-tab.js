@@ -37,10 +37,24 @@
       const row = autostart.closest("tr");
       const cell = row && row.querySelector("td.updatecolumn");
       if (!cell || cell.querySelector(`[${MARK}]`)) continue;
-      cell.appendChild(toggle(autostart.getAttribute("container"), enabled, options));
+      const label = toggle(autostart.getAttribute("container"), enabled, options);
+      cell.appendChild(options.view === "advanced" ? advancedOnly(label) : label);
       added++;
     }
     return added;
+  }
+
+  /**
+   * Unraid hides .advanced elements in Basic View and toggles them with the view switch. It shows
+   * them right after loading the list, before the observer adds this one, so start in the right state.
+   */
+  function advancedOnly(label) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "advanced";
+    const advanced = /(?:^|;\s*)docker_listview_mode=advanced(?:;|$)/.test(document.cookie);
+    wrapper.style.display = advanced ? "block" : "none";
+    wrapper.append(label);
+    return wrapper;
   }
 
   function toggle(name, enabled, options) {

@@ -5,6 +5,7 @@
 //   INTERVAL    minutes between checks (one of Config::INTERVALS)
 //   NOTIFY      all | failures | none
 //   WINDOW      when updates may be applied (see Window), empty for any time
+//   TAB_VIEW    all | advanced: the Docker tab views that show the auto-update checkbox
 //
 // followed by one section per container that has auto-update switched on or its own settings:
 //   [container:NAME]
@@ -25,6 +26,7 @@ final class Config
     public const PLUGIN = 'docker-auto-update';
     public const INTERVALS = [1, 5, 15, 30, 60];
     public const NOTIFY = ['all', 'failures', 'none'];
+    public const TAB_VIEW = ['all', 'advanced'];
     public const PRECHECK = ['host', 'container'];
     /** the largest pre-update check script the settings page accepts, in bytes */
     public const PRECHECK_MAX = 65536;
@@ -39,7 +41,7 @@ final class Config
     }
 
     /**
-     * @return array{INTERVAL:int, NOTIFY:string, WINDOW:string, CONTAINERS:list<string>,
+     * @return array{INTERVAL:int, NOTIFY:string, WINDOW:string, TAB_VIEW:string, CONTAINERS:list<string>,
      *               OPTIONS:array<string, array{window:string, precheck:string}>}
      */
     public function load(): array
@@ -98,13 +100,14 @@ final class Config
     }
 
     /**
-     * @return array{INTERVAL:int, NOTIFY:string, WINDOW:string, CONTAINERS:list<string>,
+     * @return array{INTERVAL:int, NOTIFY:string, WINDOW:string, TAB_VIEW:string, CONTAINERS:list<string>,
      *               OPTIONS:array<string, array{window:string, precheck:string}>}
      */
     public static function normalize(array $config): array
     {
         $interval = (int) ($config['INTERVAL'] ?? 1);
         $notify = (string) ($config['NOTIFY'] ?? 'all');
+        $view = (string) ($config['TAB_VIEW'] ?? 'all');
         $containers = $config['CONTAINERS'] ?? [];
         $options = [];
         foreach ((array) ($config['OPTIONS'] ?? []) as $name => $option) {
@@ -125,6 +128,7 @@ final class Config
             'INTERVAL' => in_array($interval, self::INTERVALS, true) ? $interval : 1,
             'NOTIFY' => in_array($notify, self::NOTIFY, true) ? $notify : 'all',
             'WINDOW' => Window::normalize((string) ($config['WINDOW'] ?? '')) ?? '',
+            'TAB_VIEW' => in_array($view, self::TAB_VIEW, true) ? $view : 'all',
             'CONTAINERS' => self::parseContainers(is_array($containers) ? $containers : explode(',', (string) $containers)),
             'OPTIONS' => $options,
         ];
@@ -177,10 +181,11 @@ final class Config
     public static function serialize(array $config): string
     {
         $out = sprintf(
-            "INTERVAL=\"%d\"\nNOTIFY=\"%s\"\nWINDOW=\"%s\"\n",
+            "INTERVAL=\"%d\"\nNOTIFY=\"%s\"\nWINDOW=\"%s\"\nTAB_VIEW=\"%s\"\n",
             $config['INTERVAL'],
             $config['NOTIFY'],
             $config['WINDOW'],
+            $config['TAB_VIEW'],
         );
         $names = array_unique(array_merge($config['CONTAINERS'], array_keys($config['OPTIONS'])));
         foreach ($names as $name) {

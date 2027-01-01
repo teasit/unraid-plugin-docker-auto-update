@@ -33,6 +33,7 @@ natcasesort($dauNames);
 $dauWhen = fn ($time) => $time ? date('Y-m-d H:i', (int) $time) : '–';
 $dauIntervals = [1 => '1 minute', 5 => '5 minutes', 15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour'];
 $dauNotify = ['all' => 'Updates and failures', 'failures' => 'Failures only', 'none' => 'None'];
+$dauViews = ['all' => 'In Basic and Advanced View', 'advanced' => 'Only in Advanced View'];
 $dauContainers = [];
 foreach ($dauNames as $dauName) {
     $dauContainers[$dauName] = DockerAutoUpdate\Config::options($dauConfig, $dauName) + ['script' => $dauStore->precheck($dauName)];
@@ -103,6 +104,18 @@ server's time (<?=htmlspecialchars(date('T'))?>). Each container can have its ow
 <?endforeach;?>
 </select></dd>
 </dl>
+<dl>
+<dt>Show the checkbox on the Docker tab:</dt>
+<dd><select name="tab_view">
+<?foreach ($dauViews as $value => $text):?>
+<option value="<?=$value?>"<?=$dauConfig['TAB_VIEW'] === $value ? ' selected' : ''?>><?=$text?></option>
+<?endforeach;?>
+</select></dd>
+</dl>
+<blockquote class="inline_help">
+<p>The Basic/Advanced View switch is at the top right of the Docker tab. Hiding the checkbox does not
+switch auto-update off: ticked containers are still updated.</p>
+</blockquote>
 <dl>
 <dt>&nbsp;</dt>
 <dd><input type="button" class="dau-apply" value="Apply"><input type="button" class="dau-check" value="Check now"><span id="dau-message"></span></dd>

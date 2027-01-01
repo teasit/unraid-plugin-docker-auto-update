@@ -13,8 +13,10 @@ Cond="basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)) == 'Docker'"
 // Docker page, so no other page loads it. Link="nav-user" keeps it from adding a button.
 
 require_once "$docroot/plugins/docker-auto-update/include/Config.php";
+$dauConfig = (new DockerAutoUpdate\Config())->load();
 $dauOptions = [
-    'containers' => (new DockerAutoUpdate\Config())->load()['CONTAINERS'],
+    'containers' => $dauConfig['CONTAINERS'],
+    'view' => $dauConfig['TAB_VIEW'],
     'api' => '/plugins/docker-auto-update/include/Api.php',
     'label' => 'auto-update',
     'title' => 'Update this container when a new image is published, inside its update window (Settings › Docker Auto Update)',
